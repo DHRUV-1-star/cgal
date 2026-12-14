@@ -16,6 +16,10 @@
 #define CGAL_GPS_ON_SURFACE_BASE_2_H
 
 #include <algorithm>
+#include <queue>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 #include <CGAL/license/Boolean_set_operations_2.h>
 
@@ -886,6 +890,7 @@ protected:
     static const int ON_OUTER_CCB = 1;
     static const int NOT_VISITED = -1;
     static const int NEW_CCB_ASSIGNED = 2;
+    static const int PENDING_CCB = 3;
 
     // Consider the faces incident to a redundant edge and use a union-find
     // algorithm to group faces in set that will be merged by the removal
@@ -1016,13 +1021,75 @@ protected:
       }
     }
     while (something_was_updated);
-    // last loop, if some tags are not set it means that they are the only ccb
-    // of the face and that they have to be the outer ccb
+    // Remaining unvisited CCBs belong to bounded merged faces whose outer CCB
+    // has not yet been determined. Usually there is only one such CCB per face
+    // (its outer CCB), but merging faces along disconnected boundaries can
+    // pinch off new holes whose halfedges came from outer CCBs.
+    std::vector<Halfedge_handle> pending_ccbs;
+    std::vector<std::size_t> num_pending_ccbs(face_handles.size(), 0);
+    bool has_multiple_pending = false;
+
     for (Halfedge_handle h : halfedges_that_was_on_an_outer_ccb) {
       if (h->flag() != NOT_VISITED) continue;
+      set_flag_of_halfedges_of_final_argt(h, PENDING_CCB);
+      pending_ccbs.push_back(h);
       std::size_t face_master_id = (*uf_faces.find(face_handles[h->face()->id()]))->id();
-      set_flag_of_halfedges_of_final_argt(h, ON_OUTER_CCB);
-      face_outer_ccb_set[face_master_id] = true;
+      if (++num_pending_ccbs[face_master_id] > 1)
+        has_multiple_pending = true;
+    }
+
+    if (! has_multiple_pending) {
+      for (Halfedge_handle h : pending_ccbs) {
+        std::size_t face_master_id = (*uf_faces.find(face_handles[h->face()->id()]))->id();
+        set_flag_of_halfedges_of_final_argt(h, ON_OUTER_CCB);
+        face_outer_ccb_set[face_master_id] = true;
+      }
+    }
+    else {
+      // Traverse the final face-edge adjacency graph from the unbounded face.
+      // Because every bounded face separates its holes from the unbounded face,
+      // the first edge on which a face is discovered must lie on its outer CCB.
+      auto get_final_face = [&](Face* f) -> Face* {
+        if (f->id_not_set()) return f;
+        return *uf_faces.find(face_handles[f->id()]);
+      };
+
+      std::unordered_map<Face*, std::vector<Halfedge_handle>> face_halfedges;
+      for (auto itr = arr->halfedges_begin(); itr != arr->halfedges_end(); ++itr) {
+        Halfedge_handle h = itr;
+        if (is_redundant(h)) continue;
+        face_halfedges[get_final_face(&(*h->face()))].push_back(h);
+      }
+
+      std::unordered_set<Face*> visited;
+      std::queue<Face*> q;
+      Face* ubf_master = get_final_face(&(*(arr->unbounded_faces_begin())));
+      visited.insert(ubf_master);
+      q.push(ubf_master);
+
+      while (! q.empty()) {
+        Face* curr = q.front();
+        q.pop();
+        auto it = face_halfedges.find(curr);
+        if (it == face_halfedges.end()) continue;
+        for (Halfedge_handle h : it->second) {
+          Halfedge_handle ht = h->twin();
+          Face* nbr = get_final_face(&(*ht->face()));
+          if (visited.insert(nbr).second) {
+            q.push(nbr);
+            if (ht->flag() == PENDING_CCB) {
+              set_flag_of_halfedges_of_final_argt(ht, ON_OUTER_CCB);
+              std::size_t face_master_id = (*uf_faces.find(face_handles[ht->face()->id()]))->id();
+              face_outer_ccb_set[face_master_id] = true;
+            }
+          }
+        }
+      }
+
+      for (Halfedge_handle h : pending_ccbs) {
+        if (h->flag() == PENDING_CCB)
+          set_flag_of_halfedges_of_final_argt(h, ON_INNER_CCB);
+      }
     }
     // at this position there might be some bits in face_outer_ccb_set not set
     // but they are corresponding to the unbounded face
