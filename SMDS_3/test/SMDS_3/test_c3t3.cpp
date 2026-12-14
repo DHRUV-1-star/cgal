@@ -69,7 +69,11 @@ struct Tester
     assert(c3t3.cells_in_complex_begin() == c3t3.cells_in_complex_end());
     assert(c3t3.facets_in_complex_begin() == c3t3.facets_in_complex_end());
     assert(c3t3.number_of_cells_in_complex() == 0);
+    assert(c3t3.number_of_cells_in_subdomain(Subdomain_index(1)) == 0);
+    assert(c3t3.number_of_cells_in_subdomain(Subdomain_index()) == 0);
     assert(c3t3.number_of_facets_in_complex() == 0);
+    assert(c3t3.number_of_facets_in_patch(Surface_patch_index(0,1)) == 0);
+    assert(c3t3.number_of_facets_in_patch(Surface_patch_index()) == 0);
 
     //-------------------------------------------------------
     // Data generation : fill a triangulation with 4 vertices
@@ -101,7 +105,11 @@ struct Tester
     assert(c3t3.cells_in_complex_begin() == c3t3.cells_in_complex_end());
     assert(c3t3.facets_in_complex_begin() == c3t3.facets_in_complex_end());
     assert(c3t3.number_of_cells_in_complex() == 0);
+    assert(c3t3.number_of_cells_in_subdomain(Subdomain_index(1)) == 0);
+    assert(c3t3.number_of_cells_in_subdomain(Subdomain_index()) == 0);
     assert(c3t3.number_of_facets_in_complex() == 0);
+    assert(c3t3.number_of_facets_in_patch(Surface_patch_index(0,1)) == 0);
+    assert(c3t3.number_of_facets_in_patch(Surface_patch_index()) == 0);
 
     //-------------------------------------------------------
     // Add cell to c3t3 and verify
@@ -118,6 +126,9 @@ struct Tester
 
     assert(ch == (Cell_handle)c3t3.cells_in_complex_begin());
     assert(c3t3.number_of_cells_in_complex() == 1);
+    assert(c3t3.number_of_cells_in_subdomain(subdomain_index) == 1);
+    assert(c3t3.number_of_cells_in_subdomain(subdomain_index_bis) == 0);
+    assert(c3t3.number_of_cells_in_subdomain(Subdomain_index()) == 0);
     assert(c3t3.number_of_cells_in_complex() == (size_type)std::distance(c3t3.cells_in_complex_begin(),
                                                                          c3t3.cells_in_complex_end()));
     assert(c3t3.is_in_complex(ch));
@@ -152,6 +163,9 @@ struct Tester
     c3t3 = std::move(c3t3_moved);
     assert(ch == (Cell_handle)c3t3.cells_in_complex_begin());
     assert(c3t3.number_of_cells_in_complex() == 1);
+    assert(c3t3.number_of_cells_in_subdomain(subdomain_index) == 1);
+    assert(c3t3.number_of_cells_in_subdomain(subdomain_index_bis) == 0);
+    assert(c3t3.number_of_cells_in_subdomain(Subdomain_index()) == 0);
     assert(c3t3.number_of_cells_in_complex() == (size_type)std::distance(c3t3.cells_in_complex_begin(),
                                                                          c3t3.cells_in_complex_end()));
     assert(c3t3.is_in_complex(ch));
@@ -374,6 +388,10 @@ struct Tester
     assert ( std::distance(subdomain_cit,cend) == 0 );
     assert ( std::distance(subdomain_cit_bis,cend) == 1 );
     assert ( c3t3.subdomain_index(subdomain_cit_bis) == subdomain_index_bis );
+    const C3t3& const_c3t3 = c3t3;
+    assert ( const_c3t3.number_of_cells_in_subdomain(subdomain_index) == 0 );
+    assert ( const_c3t3.number_of_cells_in_subdomain(subdomain_index_bis) == 1 );
+    assert ( const_c3t3.number_of_cells_in_subdomain(Subdomain_index()) == 0 );
 
     // -----------------------------------
     // Test surface patch iterators
@@ -399,6 +417,9 @@ struct Tester
     assert ( std::distance(patch_fit_bis,fend) == 1 );
     assert ( c3t3.surface_patch_index(*patch_fit) == surface_patch_index );
     assert ( c3t3.surface_patch_index(*patch_fit_bis) == surface_patch_index_bis );
+    assert ( const_c3t3.number_of_facets_in_patch(surface_patch_index) == 3 );
+    assert ( const_c3t3.number_of_facets_in_patch(surface_patch_index_bis) == 1 );
+    assert ( const_c3t3.number_of_facets_in_patch(Surface_patch_index()) == 0 );
 
     std::ofstream out_medit("test-medit.mesh");
     CGAL::IO::write_MEDIT(out_medit, c3t3);

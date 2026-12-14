@@ -56,6 +56,7 @@
 
 #include <cstddef>
 #include <iostream>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1024,6 +1025,16 @@ public:
     return number_of_cells_in_complex();
   }
   /**
+  * returns the number of cells which belong to the subdomain of the 3D complex with index `index`
+  */
+  size_type number_of_cells_in_subdomain(const Subdomain_index& index) const
+  {
+    if (index == Subdomain_index())
+      return 0;
+    return static_cast<size_type>(std::distance(cells_in_complex_begin(index),
+                                              cells_in_complex_end()));
+  }
+  /**
   * returns the number of surface facets of the complex
   */
   size_type number_of_facets_in_complex() const { return number_of_facets_; }
@@ -1033,6 +1044,16 @@ public:
   size_type number_of_facets() const
   {
     return number_of_facets_in_complex();
+  }
+  /**
+  * returns the number of surface facets of the complex which belong to the surface patch with index `index`
+  */
+  size_type number_of_facets_in_patch(const Surface_patch_index& index) const
+  {
+    if (index == Surface_patch_index())
+      return 0;
+    return static_cast<size_type>(std::distance(facets_in_complex_begin(index),
+                                              facets_in_complex_end(index)));
   }
   /**
    * returns the number of edges of the complex
